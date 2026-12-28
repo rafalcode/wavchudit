@@ -6,6 +6,7 @@
 #include <string.h>
 #include <sys/time.h>
 #include <sys/stat.h>
+#include "timepars.h"
 
 #define MXINTV 0x7FFFFFFF /* max int value */
 
@@ -35,39 +36,7 @@ typedef struct
 tpt *s2tp(char *str)
 {
     tpt *p=malloc(sizeof(tpt));
-    int minsz, secsz, hunsz;
-    char *tc, staminchar[5]={0};
-    if( (tc=strchr(str, ':')) == NULL) {
-        printf("There are no minutes \n"); 
-        p->m=0;
-        tc=str;
-    } else {
-        minsz = (int)(tc-str);
-        printf("minsz=%i\n", minsz); 
-        strncpy(staminchar, str, (int)(tc-str));
-        p->m=atoi(staminchar);
-        tc++;
-    }
-
-    char *ttc, stasecchar[5]={0};
-    if( (ttc=strchr(tc, '.')) == NULL) {
-        printf("There are no seconds\n"); 
-        p->s=0;
-        ttc=tc;
-    } else {
-        secsz = (int)(ttc-tc);
-        printf("secsz=%i\n", secsz); 
-        strncpy(stasecchar, tc, secsz);
-        p->s=atoi(stasecchar);
-        ttc++;
-    }
-    char stahunschar[5]={0};
-    printf("hunsz=%i\n", secsz); 
-    strcpy(stahunschar, ttc);
-    p->h=atoi(stahunschar);
-    if((strlen(stahunschar))==1)
-        p->h*=10;
-
+    parsetp(str, &p->m, &p->s, &p->h);
     return p;
 }
 

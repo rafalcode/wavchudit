@@ -8,6 +8,7 @@
 #include <sys/stat.h>
 #include <dirent.h> 
 #include <libmp3splt/mp3splt.h>
+#include "timepars.h"
 
 #define GBUF 64
 #define WBUF 8
@@ -57,7 +58,7 @@ static void print_split_filename(const char *filename, void *data) //Callback fu
 int main(int argc, char *argv[])
 {
     if(argc == 1) {
-        printf("Usage: argument 1) mp3 file 2) to n) Timings in mm:ss.hh format to serve as splitpoints.\n");
+        printf("Usage: argument 1) mp3 file 2) to n) Timings in [[H:]mm:]ss[.hh] format to serve as splitpoints.\n");
         exit(EXIT_FAILURE);
     }
     int i;
@@ -77,7 +78,7 @@ int main(int argc, char *argv[])
     fhh = mm*6000 + ss*100 + hh;
     mp3splt_append_splitpoint(state, mp3splt_point_new(fhh, NULL));
     for(i=2;i<argc;++i) {
-        sscanf(argv[i], "%d:%d.%d", &mm, &ss, &hh);
+        parsetp(argv[i], &mm, &ss, &hh);
         fhh = mm*6000 + ss*100 + hh;
         mp3splt_append_splitpoint(state, mp3splt_point_new(fhh, NULL));
     }

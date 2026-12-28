@@ -8,6 +8,7 @@
 #include <sys/time.h>
 #include <sys/stat.h>
 #include <dirent.h> 
+#include "timepars.h"
 
 typedef struct /* time point, tpt */
 {
@@ -41,35 +42,7 @@ void usage(void)
 tpt *s2tp(char *str) /* maps mins:seconds.centiseconds string into tpt struct: NOTE: a mapping not a conversion */
 {
     tpt *p=malloc(sizeof(tpt));
-    char *tc, staminchar[5]/*STArt MINutes CHARacter string*/={0};
-    if( (tc=strchr(str, ':')) == NULL) { /* case of zero minutes */
-#ifdef DBG
-        printf("There are no minutes \n"); 
-#endif
-        p->m=0;
-        tc=str; /* set tc to beginning of string */
-    } else { /* case when there ARE minutes */
-        strncpy(staminchar, str, (size_t)(tc-str));
-        p->m=atoi(staminchar);
-        tc++; /* move tc to next character after ":" */
-    }
-
-    char *ttc, stasecchar[5]/* STArt SEConds CHARacter string*/={0};
-    if( (ttc=strchr(tc, '.')) == NULL) {
-        printf("There are no seconds\n"); 
-        p->s=0;
-        ttc=tc;
-    } else {
-        strncpy(stasecchar, tc, (size_t)(ttc-tc));
-        p->s=atoi(stasecchar);
-        ttc++;
-    }
-    char stacentischar[5]/* STArt CENTIseconds CHAR*/={0};
-    strcpy(stacentischar, ttc);
-    p->c=atoi(stacentischar); /* see next line for preventing say, ".4" coming out as 4 centiseconds instead of 40 */
-    if((strlen(stacentischar))==1)
-        p->c*=10;
-
+    parsetp(str, &p->m, &p->s, &p->c);
     return p;
 }
 

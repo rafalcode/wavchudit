@@ -9,6 +9,7 @@
 #include<dirent.h> 
 #include<ctype.h> // required for isprint
 #include<unistd.h> // required for optopt, opterr and optarg.
+#include "timepars.h"
 
 #define ARBSZ 128
 #define GBUF 64
@@ -173,29 +174,8 @@ opts_true *processopts(optstruct_raw *rawopts)
 	if(trueopts->w)
 		return trueopts;
 
-	char *tmptr, *tmptr2, tspec[32]={0};
-
-	if(rawopts->tstr) { // this is a complicated conditional. Go into it if you dare. But test first to see if it gives yuo what you want
-		tmptr=strchr(rawopts->tstr, ':');
-		if(tmptr) {
-			sprintf(tspec, "%.*s", (int)(tmptr-rawopts->tstr), rawopts->tstr);
-			trueopts->mm=atoi(tspec);
-		} else // if null :, mm was already initialised as zero with a calloc, but tmptr2 can't use a null: reset it to the beginning of the string
-			tmptr=rawopts->tstr;
-
-		tmptr2=strchr(tmptr, '.'); // hundreths separator
-		if(tmptr2) {
-			trueopts->hh=atoi(tmptr2+1);
-			if(tmptr!=rawopts->tstr)
-				sprintf(tspec, "%.*s", (int)(tmptr2-tmptr-1), tmptr+1);
-			else 
-				sprintf(tspec, "%.*s", (int)(tmptr2-tmptr), tmptr);
-		} else if(tmptr!=rawopts->tstr) { // there was a :, but no .
-			sprintf(tspec, "%.*s", (int)(tmptr2-tmptr-1), tmptr+1);
-		} else if(tmptr==rawopts->tstr) { // here was a :, but no .
-			sprintf(tspec, "%.*s", (int)(tmptr2-tmptr), tmptr);
-		}
-		trueopts->ss=atoi(tspec);
+	if(rawopts->tstr) {
+		parsetp(rawopts->tstr, &trueopts->mm, &trueopts->ss, &trueopts->hh);
 #ifdef DBG
 		printf("Mins: %d, secs = %d, hundreths=%d\n", trueopts->mm, trueopts->ss, trueopts->hh);
 #endif
@@ -240,7 +220,7 @@ int catchopts(optstruct_raw *opstru, int oargc, char **oargv)
 				if (optopt == 'i')
 					fprintf (stderr, "Option -%c requires an filename argument.\n", optopt);
 				if (optopt == 't')
-					fprintf (stderr, "Option -%c requires a mm:ss.hh or simple number (interpreted as seconds).\n", optopt);
+					fprintf (stderr, "Option -%c requires a [[H:]mm:]ss[.hh] or simple number (interpreted as seconds).\n", optopt);
 				else if (isprint (optopt))
 					fprintf (stderr, "`-%c' is not a valid option for this program.\n", optopt);
 				else

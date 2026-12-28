@@ -4,6 +4,7 @@
 #include <stdlib.h>
 #include <stdint.h>
 #include <string.h>
+#include "timepars.h"
 
 #define MXINTV 0x7FFFFFFF /* max int value */
 
@@ -33,33 +34,7 @@ typedef struct
 tpt *s2tp(char *str)
 {
     tpt *p=malloc(sizeof(tpt));
-    char *tc, staminchar[5]={0};
-    if( (tc=strchr(str, ':')) == NULL) {
-        printf("There are no minutes \n"); 
-        p->m=0;
-        tc=str;
-    } else {
-        strncpy(staminchar, str, (int)(tc-str));
-        p->m=atoi(staminchar);
-        tc++;
-    }
-
-    char *ttc, stasecchar[5]={0};
-    if( (ttc=strchr(tc, '.')) == NULL) {
-        printf("There are no seconds\n"); 
-        p->s=0;
-        ttc=tc;
-    } else {
-        strncpy(stasecchar, tc, (int)(ttc-tc));
-        p->s=atoi(stasecchar);
-        ttc++;
-    }
-    char stahunschar[5]={0};
-    strcpy(stahunschar, ttc);
-    p->h=atoi(stahunschar);
-    if((strlen(stahunschar))==1)
-        p->h*=10;
-
+    parsetp(str, &p->m, &p->s, &p->h);
     return p;
 }
 
@@ -156,7 +131,7 @@ int hdrchk(wh_t *inhdr)
 int main(int argc, char *argv[])
 {
     if(argc != 3) {
-        printf("Usage: lops end off a wav file. Args: 1) Name of wavfile 2) mm:ss.hh string say to where wav must be retained.\n");
+        printf("Usage: lops end off a wav file. Args: 1) Name of wavfile 2) [[H:]mm:]ss[.hh] string say to where wav must be retained.\n");
         exit(EXIT_FAILURE);
     }
     /* parse edit file in very simple terms, that means using scanf */

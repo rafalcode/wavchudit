@@ -10,6 +10,7 @@
 #include<ctype.h> // required for isprint
 #include<unistd.h> // required for optopt, opterr and optarg.
 #include<math.h>
+#include "timepars.h"
 
 #define SFREQ 440 // sound frequency in Hz
 
@@ -86,29 +87,8 @@ opts_true *processopts(optstruct_raw *rawopts) /* this is where the rawopts are 
     }
 
     /* Now for the time value */
-    char *tmptr, *tmptr2, tspec[32]={0};
-    if(rawopts->tstr) { // this is a complicated conditional. Go into it if you dare. But test first to see if it gives yuo what you want
-        tmptr=strchr(rawopts->tstr, ':');
-        if(tmptr) {
-            sprintf(tspec, "%.*s", (int)(tmptr-rawopts->tstr), rawopts->tstr);
-            trueopts->mm=atoi(tspec);
-        } else // if null :, mm was already initialised as zero with a calloc, but tmptr2 can't use a null: reset it to the beginning of the string
-            tmptr=rawopts->tstr;
-
-        tmptr2=strchr(tmptr, '.');
-        if(tmptr2) {
-            printf("iTes .\n"); 
-            trueopts->hh=atoi(tmptr2+1);
-            if(tmptr!=rawopts->tstr)
-                sprintf(tspec, "%.*s", (int)(tmptr2-tmptr-1), tmptr+1);
-            else 
-                sprintf(tspec, "%.*s", (int)(tmptr2-tmptr), tmptr);
-        } else if(tmptr!=rawopts->tstr) { // here was a :, but no .
-            sprintf(tspec, "%.*s", (int)(tmptr2-tmptr-1), tmptr+1);
-        } else if(tmptr==rawopts->tstr) { // here was a :, but no .
-            sprintf(tspec, "%.*s", (int)(tmptr2-tmptr), tmptr);
-        }
-        trueopts->ss=atoi(tspec);
+    if(rawopts->tstr) {
+        parsetp(rawopts->tstr, &trueopts->mm, &trueopts->ss, &trueopts->hh);
 #ifdef DBG
         printf("Mins: %d, secs = %d, hundreths=%d\n", trueopts->mm, trueopts->ss, trueopts->hh);
 #endif
@@ -147,7 +127,7 @@ int catchopts(optstruct_raw *opstru, int oargc, char **oargv)
                 if (optopt == 'o')
                     fprintf (stderr, "Option -%c requires an output filename prefix argument.\n", optopt);
                 if (optopt == 't')
-                    fprintf (stderr, "Option -%c requires an time spec (mm:ss.h).\n", optopt);
+                    fprintf (stderr, "Option -%c requires an time spec ([[H:]mm:]ss[.hh]).\n", optopt);
                 if (optopt == 'b')
                     fprintf (stderr, "Option -%c requires a integer: 8 16 or 32.\n", optopt);
                 if (optopt == 'f')
@@ -167,7 +147,7 @@ void prtusage(void)
 {
     printf("This program generates a sine wave of 400Hz, with the following options:\n");
     printf("\t-m a flag, if specified wav will be in mono, if no, it will be stereo\n");
-    printf("\t-t time spec (mm:ss.hh)\n");
+    printf("\t-t time spec ([[H:]mm:]ss[.hh])\n");
     printf("\t-o <string>, this should be the prefix of the output file you want. The wav extension will be appended\n");
     printf("\t-f <integer>, this should be sampling frequency required, most probably 44100, or 48000 or whatever you want.\n");
     printf("\t-b <integer>, this should be the bit size required, most often 8, 16 or 32\n");
