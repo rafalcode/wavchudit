@@ -46,56 +46,62 @@ void prtusage(void)
     printf("Usage: lops a wav file. Args: 1) option either -i or -e 2) H:mm:ss.hh string say to where wav must be treated 3) Name of wavfile.\n");
     printf("The time point itself is included in both cases. H is hours, hh is hundreths of a second.\n");
     printf("Timepoint defaults: with no : or ., timepoint is seconds. The time point itself is included in both cases. H is hours, hh is hundreths of a second.\n");
-    printf("There's a small weakness in that if you have hours, and no hundreths, you have to specify zero hundreths with .0\n");
+    printf("Hours, minutes and hundreths are all optional: 90, 1:30 and 0:01:30.00 are the same timepoint.\n");
     printf("OK, so -i will be include and -e will be exclude.\n");
     printf("what this means is, that if you have only one timepoint, include -i means endlop\n");
     printf("i.e we include the first \"point\" bytes.\n");
     printf("and -e exclude is beglop, that is, the first \"tpoint\" bytes are exlcuded.\n");
     printf("When we have two time points, the situation changes because it looks like and interval, \n");
     printf("so we say that -i includes only that interval, and -e excludes it.\n");
-    printf("Invoke example: lop so we say that -i includes only that interval, and -e excludes it.\n");
+    printf("Invoke example: \"lop -i 1:30 2:45.50 file.wav\" keeps only that interval, output is file_lop.wav\n");
     return;
 }
 
-tp_t *s2tp2(char *str)
+tp_t *s2tp2(char *str) /* parses [[H:]mm:]ss[.hh] */
 {
     tp_t *p=calloc(1, sizeof(tp_t));
-    int rawns[4]={0};
-	char tok[]=":.";
     int cou=0;
 
-    // let's start
-	char *tk=strtok(str, tok);
-	if(tk ==NULL) {
-		printf("strtok returned NULL, deault is seconds.\n");
-        p->s=atoi(str);
-        return p;
-	} else {
-		printf("First strtok: \"%s\" (size=%zu)\n", tk, strlen(tk));
-        rawns[cou++]=atoi(tk);
+    // hundreths are whatever comes after the dot, if there is one.
+    char *dot=strchr(str, '.');
+    if(dot != NULL) {
+        *dot='\0';
+        p->hh=atoi(dot+1);
     }
-	while( (tk=strtok(NULL, tok)) != NULL) {
-        if(cou>3) {
-            printf("Time is malformed if it has so many [:.] tokens\n"); 
+    // the last token is always seconds, so earlier ones get shifted up to minutes and then hours.
+    char *tk;
+    for(tk=strtok(str, ":"); tk != NULL; tk=strtok(NULL, ":")) {
+        if(++cou>3) {
+            printf("Time is malformed if it has so many : tokens\n");
             exit(EXIT_FAILURE);
         }
-		printf("\"%s\" (size=%zu)\n", tk, strlen(tk));
-        rawns[cou++]=atoi(tk);
-    }
-    if(cou==2) {
-        p->s=rawns[0];
-        p->hh=rawns[1];
-    } else if (cou==3) {
-        p->m=rawns[0];
-        p->s=rawns[1];
-        p->hh=rawns[2];
-    } else if (cou==4) {
-        p->h=rawns[0];
-        p->m=rawns[1];
-        p->s=rawns[2];
-        p->hh=rawns[3];
+        p->h=p->m;
+        p->m=p->s;
+        p->s=atoi(tk);
     }
     return p;
+}
+
+/* time point to byte offset. Work in whole captures (one sample for every channel), so we never cut inside a sample */
+long tp2byt(tp_t *p, wh_t *hdr)
+{
+    long caps=(long)hdr->sampfq*(p->h*3600L + p->m*60L + p->s) + (long)p->hh*hdr->sampfq/100;
+    return caps*hdr->nchans*(hdr->bipsamp/8);
+}
+
+/* copy nbyts from current position of one file to the other, bit by bit so big files are not slurped in */
+void cpbyts(FILE *infp, FILE *outfp, long nbyts)
+{
+    char buf[65536];
+    size_t n;
+    while(nbyts>0) {
+        n=(nbyts<(long)sizeof(buf))? (size_t)nbyts : sizeof(buf);
+        if((fread(buf, 1, n, infp) != n) || (fwrite(buf, 1, n, outfp) != n)) {
+            printf("Sorry, trouble copying the audio data to the output file.\n");
+            exit(EXIT_FAILURE);
+        }
+        nbyts -= n;
+    }
 }
 
 int main(int argc, char *argv[])
@@ -158,21 +164,21 @@ int main(int argc, char *argv[])
     wh_t *outhdr=malloc(hdrsz);
     memcpy(outhdr, inhdr, hdrsz);
 
-    tp_t *p, *p2;
-    int tpoint, tpoint2, tpdiff;
+    tp_t *p, *p2=NULL;
+    long tpoint, tpoint2=0, tpdiff=0;
     p=s2tp2(argv[2]);
     printf("p1 ... stahours= %i, stamin=%u, stasec=%u, stahuns=%u\n", p->h, p->m, p->s, p->hh);
-    tpoint=inhdr->byps*(p->h*3600 + p->m*60 + p->s) + p->hh*inhdr->byps/100;
-    printf("tpoint to is %i inside %i which is %.1f%% in. Outside payload = %i\n", tpoint, inhdr->byid, (tpoint*100.)/inhdr->byid, inhdr->byid-tpoint);
+    tpoint=tp2byt(p, inhdr);
+    printf("tpoint to is %li inside %i which is %.1f%% in. Outside payload = %li\n", tpoint, inhdr->byid, (tpoint*100.)/inhdr->byid, inhdr->byid-tpoint);
     if(tpoint >= inhdr->byid) {
         printf("Timepoint at which to lop is over the size of the wav file. Aborting.\n");
         exit(EXIT_FAILURE);
     }
     if(tpts2) {
         p2=s2tp2(argv[3]);
-        printf("p1 ... stahours= %i, stamin=%u, stasec=%u, stahuns=%u\n", p->h, p->m, p->s, p->hh);
-        tpoint2=inhdr->byps*(p2->h*3600 + p2->m*60 + p2->s) + p2->hh*inhdr->byps/100;
-        printf("tpoint2 to is %i inside %i which is %.1f%% in. Outside payload = %i\n", tpoint2, inhdr->byid, (tpoint2*100.)/inhdr->byid, inhdr->byid-tpoint2);
+        printf("p2 ... stahours= %i, stamin=%u, stasec=%u, stahuns=%u\n", p2->h, p2->m, p2->s, p2->hh);
+        tpoint2=tp2byt(p2, inhdr);
+        printf("tpoint2 to is %li inside %i which is %.1f%% in. Outside payload = %li\n", tpoint2, inhdr->byid, (tpoint2*100.)/inhdr->byid, inhdr->byid-tpoint2);
         if(tpoint2 >= inhdr->byid) {
             printf("Timepoint2 at which to lop is over the size of the wav file. Aborting.\n");
             exit(EXIT_FAILURE);
@@ -195,12 +201,13 @@ int main(int argc, char *argv[])
             outhdr->byid = tpdiff; // we redefine
         }
     } else if (incorex==2) {
-        if(!tpts2) {
-            printf("Excluding the interval beyween timepoints not developed yet. It's not very common.\n");
-            exit(EXIT_FAILURE);
+        if(!tpts2) { // beglop: throw out everything before tpoint
+            outhdr->glen -= tpoint;
+            outhdr->byid -= tpoint;
+        } else { // throw out only the interval
+            outhdr->glen -= tpdiff;
+            outhdr->byid -= tpdiff;
         }
-        outhdr->glen -= tpoint;
-        outhdr->byid -= tpoint;
     }
     printf("AFT: outhdr->byid=%i\n", outhdr->byid);
 
@@ -211,23 +218,24 @@ int main(int argc, char *argv[])
     strncpy(outfn, argv[infidx], (unsigned)(dot-argv[infidx]));
     strcat(outfn, "_lop.wav");
     FILE *outwavfp= fopen(outfn,"wb");
-    fwrite(outhdr, hdrsz, 1, outwavfp);
-
-    /* write: we can already write out inhdr to there */
-    unsigned char *buf=malloc(outhdr->byid);
-    if((incorex==2) | tpts2) // we have to do something for beglop (-e).  (inwavfp has already been read up to hdrsz above, no special case for incorex==1)
-        fseek(inwavfp, tpoint, SEEK_CUR);
-        // fseek(inwavfp, -fsta.st_size+tpoint, SEEK_END);
-
-    // with outhdr->byid already settled above, and the filepointer in its right place, for both cases all we need is this:
-    if ( fread(buf, outhdr->byid, sizeof(unsigned char), inwavfp) < 1 ) { /* Yup! we slurp in the baby! */
-        printf("Sorry, trouble putting input file into array. Overshot maybe?\n"); 
+    if ( outwavfp == NULL ) {
+        fprintf(stderr,"Can't open output file %s\n", outfn);
         exit(EXIT_FAILURE);
     }
+    fwrite(outhdr, hdrsz, 1, outwavfp);
+
+    /* inwavfp has already been read up to hdrsz above, so it's at the start of the audio data */
+    if((incorex==2) & tpts2) { // the two pieces either side of the interval
+        cpbyts(inwavfp, outwavfp, tpoint);
+        fseek(inwavfp, tpdiff, SEEK_CUR);
+        cpbyts(inwavfp, outwavfp, inhdr->byid-tpoint2);
+    } else { // one single piece, which starts at tpoint except for endlop (-i with one timepoint)
+        if((incorex==2) | tpts2)
+            fseek(inwavfp, tpoint, SEEK_CUR);
+        cpbyts(inwavfp, outwavfp, outhdr->byid);
+    }
     fclose(inwavfp);
-    fwrite(buf, sizeof(unsigned char), outhdr->byid, outwavfp);
     fclose(outwavfp);
-    free(buf);
 
     free(outfn);
     free(p);
