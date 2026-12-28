@@ -204,12 +204,15 @@ int main(int argc, char *argv[])
     printf("byid1=%i, byid2=%i niops=%i, oprem=%i\n", inhdr1->byid, inhdr2->byid, niops, oprem);
 
     // we're going to insert the small sample, then wait one durection of its length and put it in again. etc/
-    int *ints = calloc(niops2, sizeof(int)); //intervals
+    // Any insertion, or part of one, which falls beyond the end of the first file is left out.
+    if(niops2 == 0)
+        printf("Note: second wav is over half the length of the first, so it does not get mixed in at all.\n");
+    long *ints = calloc(niops2+1, sizeof(long)); //intervals. +1 so that there's always room for the first
     ints[0]= point;
     for(i=1;i<niops2;++i) 
-        ints[i]= ints[i-1] + inhdr2->byid*2;
+        ints[i]= ints[i-1] + inhdr2->byid*2L;
     for(i=0;i<niops2;++i) 
-        printf("%i ", ints[i]);
+        printf("%li ", ints[i]);
     printf("\n"); 
 
     /* now we prepare the output file */
@@ -244,7 +247,7 @@ int main(int argc, char *argv[])
     int faddti, addt;
     float faddt;
     for(j=0;j<niops2;++j)
-        for(i=0;i<inhdr2->byid;i+=2)  {
+        for(i=0; (i+1<inhdr2->byid) && (ints[j]+i+1 < inhdr1->byid); i+=2)  {
             bigendtmp1=0x00FF&bf1[i+ints[j]];
             bigendtmp1|=0xFF00&(bf1[i+ints[j]+1]<<8);
             bigendtmp2=0x00FF&bf2[i];

@@ -230,7 +230,8 @@ int main(int argc, char *argv[])
     unsigned char ftu, ftl;
     int faddti, addt;
     float faddt;
-    for(i=0;i<inhdr2->byid;i+=2)  {
+    // whatever would fall beyond the end of the first file is left out.
+    for(i=0; (i+1<inhdr2->byid) && ((long)point+i+1 < inhdr1->byid); i+=2)  {
         bigendtmp1=0x00FF&bf1[i+point];
         bigendtmp1|=0xFF00&(bf1[i+point+1]<<8);
         bigendtmp2=0x00FF&bf2[i];
