@@ -47,6 +47,7 @@ void prtusage(void)
     printf("The time point itself is included in both cases. H is hours, hh is hundreths of a second.\n");
     printf("Timepoint defaults: with no : or ., timepoint is seconds. The time point itself is included in both cases. H is hours, hh is hundreths of a second.\n");
     printf("Hours, minutes and hundreths are all optional: 90, 1:30 and 0:01:30.00 are the same timepoint.\n");
+    printf("The part after the dot is a decimal fraction, so 2.5 is the same as 2.50. Only the first two digits are used.\n");
     printf("OK, so -i will be include and -e will be exclude.\n");
     printf("what this means is, that if you have only one timepoint, include -i means endlop\n");
     printf("i.e we include the first \"point\" bytes.\n");
@@ -62,11 +63,15 @@ tp_t *s2tp2(char *str) /* parses [[H:]mm:]ss[.hh] */
     tp_t *p=calloc(1, sizeof(tp_t));
     int cou=0;
 
-    // hundreths are whatever comes after the dot, if there is one.
+    // after the dot is a decimal fraction: .5 and .500 are both 50 hundreths. Digits past the second are dropped.
     char *dot=strchr(str, '.');
     if(dot != NULL) {
         *dot='\0';
-        p->hh=atoi(dot+1);
+        if(isdigit((unsigned char)dot[1])) {
+            p->hh=10*(dot[1]-'0');
+            if(isdigit((unsigned char)dot[2]))
+                p->hh += dot[2]-'0';
+        }
     }
     // the last token is always seconds, so earlier ones get shifted up to minutes and then hours.
     char *tk;
