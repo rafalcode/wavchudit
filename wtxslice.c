@@ -40,6 +40,7 @@ void usage(void)
         printf("\tfrom the end of first wav file (i.e. 5 is from end.\n");
         printf("\tOptional switch: \"-b\" meaning \"backward\" transfers chunk from second file back to the end of\n");
         printf("\tthe first. In this case, time point is referenced from beginning of second wavfile.\n"); 
+        printf("\tInput files are left intact. Each result goes beside its input, with \"_wtx\" added: a.wav gives a_wtx.wav\n");
 }
 
 tpt *s2tp(char *str) /* maps mins:seconds.centiseconds string into tpt struct: NOTE: a mapping not a conversion */
@@ -144,11 +145,50 @@ int dhdrchk(wh_t *hdr1, wh_t *hdr2) /* double header check, as well as sanity, t
     return 0;
 }
 
+char *mkoutfn(const char *infn) /* dir/name.wav becomes dir/name_wtx.wav */
+{
+    const char *base=strrchr(infn, '/');
+    base = (base == NULL)? infn : base+1;
+    const char *dot=strrchr(base, '.');
+    size_t stemsz= (dot == NULL)? strlen(infn) : (size_t)(dot-infn);
+    char *outfn=calloc(stemsz+sizeof("_wtx.wav"), sizeof(char));
+    memcpy(outfn, infn, stemsz);
+    strcat(outfn, "_wtx.wav");
+    return outfn;
+}
+
+int samefile(const char *fn1, const char *fn2) /* do both names lead to the same existing file? */
+{
+    struct stat s1, s2;
+    if((stat(fn1, &s1) == -1) || (stat(fn2, &s2) == -1))
+        return 0;
+    return (s1.st_dev == s2.st_dev) && (s1.st_ino == s2.st_ino);
+}
+
+FILE *openout(const char *outfn)
+{
+    FILE *fp=fopen(outfn, "wb");
+    if(fp == NULL) {
+        fprintf(stderr,"Can't open output file %s\n", outfn);
+        exit(EXIT_FAILURE);
+    }
+    return fp;
+}
+
 void tx(char *wf1, char *wf2, char *timestr, unsigned char backw)
 {
     /* OK, we have two wav files, it's important that they have the same sampling and such parameters.
      * It's going to be a rare case if they don't, but , BUT ... good practice declares that we should.
      * This means we'll open both at same time. First however, we're goig to stat them using stat.h */
+    char *outfn1=mkoutfn(wf1), *outfn2=mkoutfn(wf2);
+    if(samefile(outfn1, wf1) || samefile(outfn1, wf2) || samefile(outfn2, wf1) || samefile(outfn2, wf2)) {
+        fprintf(stderr,"Error. A result would overwrite one of the input files, please rename it. Aborting.\n");
+        exit(EXIT_FAILURE);
+    }
+    if(!strcmp(outfn1, outfn2) || samefile(wf1, wf2)) {
+        fprintf(stderr,"Error. The two wav files need to be different. Aborting.\n");
+        exit(EXIT_FAILURE);
+    }
     struct stat fsta;
     size_t tstatbyid[2]={0};
     if(stat(wf1, &fsta) == -1) {
@@ -199,9 +239,9 @@ void tx(char *wf1, char *wf2, char *timestr, unsigned char backw)
         exit(EXIT_FAILURE);
     }
 
-    /* instead of closing the file, we'll rewind and write over, wiht truncated data. Erase that. We'll close and reopen */
+    /* the truncated data goes to a new file, the input is left alone */
     fclose(wav1fp);
-    wav1fp = fopen(wf1,"wb");
+    wav1fp = openout(outfn1);
     hdr1->byid = tstatbyid[0]-point;
     hdr1->glen=hdr1->byid+36;
     fwrite(hdr1, sizeof(unsigned char), 44, wav1fp);
@@ -236,14 +276,17 @@ void tx(char *wf1, char *wf2, char *timestr, unsigned char backw)
 
     hdr2->byid += slicesz;
     hdr2->glen=hdr2->byid+36;
-    fclose(wav2fp); /* open an re-open in order to overwrite */
-    wav2fp = fopen(wf2,"wb");
+    fclose(wav2fp);
+    wav2fp = openout(outfn2); /* again, a new file */
     fwrite(hdr2, sizeof(unsigned char), 44, wav2fp);
     fwrite(bf2, sizeof(unsigned char), newwavsz, wav2fp);
     fclose(wav2fp);
     free(bf2);
     free(hdr2);
     free(p);
+    printf("Results are in %s and %s\n", outfn1, outfn2);
+    free(outfn1);
+    free(outfn2);
 
     return;
 }
