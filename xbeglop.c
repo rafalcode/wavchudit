@@ -4,6 +4,7 @@
 #include <stdlib.h>
 #include <stdint.h>
 #include <string.h>
+#include <ctype.h>
 
 #define MXINTV 0x7FFFFFFF /* max int value */
 
@@ -30,36 +31,31 @@ typedef struct
     int byid; // BYtes_In_Data;
 } wh_t; /* wav header type */
 
-tpt *s2tp(char *str)
+tpt *s2tp(char *str) /* parses [[H:]mm:]ss[.hh], same as in lop.c, except that hours are folded into the minutes */
 {
-    tpt *p=malloc(sizeof(tpt));
-    char *tc, staminchar[5]={0};
-    if( (tc=strchr(str, ':')) == NULL) {
-        printf("There are no minutes \n"); 
-        p->m=0;
-        tc=str;
-    } else {
-        strncpy(staminchar, str, (int)(tc-str));
-        p->m=atoi(staminchar);
-        tc++;
-    }
+    tpt *p=calloc(1, sizeof(tpt));
+    int cou=0;
 
-    char *ttc, stasecchar[5]={0};
-    if( (ttc=strchr(tc, '.')) == NULL) {
-        printf("There are no seconds\n"); 
-        p->s=0;
-        ttc=tc;
-    } else {
-        strncpy(stasecchar, tc, (int)(ttc-tc));
-        p->s=atoi(stasecchar);
-        ttc++;
+    // after the dot is a decimal fraction: .5 and .500 are both 50 hundreths. Digits past the second are dropped.
+    char *dot=strchr(str, '.');
+    if(dot != NULL) {
+        *dot='\0';
+        if(isdigit((unsigned char)dot[1])) {
+            p->h=10*(dot[1]-'0');
+            if(isdigit((unsigned char)dot[2]))
+                p->h += dot[2]-'0';
+        }
     }
-    char stahunschar[5]={0};
-    strcpy(stahunschar, ttc);
-    p->h=atoi(stahunschar);
-    if((strlen(stahunschar))==1)
-        p->h*=10;
-
+    // the last token is always seconds, so earlier ones get shifted up.
+    char *tk;
+    for(tk=strtok(str, ":"); tk != NULL; tk=strtok(NULL, ":")) {
+        if(++cou>3) {
+            printf("Time is malformed if it has so many : tokens\n");
+            exit(EXIT_FAILURE);
+        }
+        p->m=p->m*60 + p->s;
+        p->s=atoi(tk);
+    }
     return p;
 }
 
@@ -156,7 +152,7 @@ int hdrchk(wh_t *inhdr)
 int main(int argc, char *argv[])
 {
     if(argc != 3) {
-        printf("Usage: lops beginning off a wav file. Args: 1) Name of wavfile 2) mm:ss.hh string say to where wav must be deleted.\n");
+        printf("Usage: lops beginning off a wav file. Args: 1) Name of wavfile 2) [[H:]mm:]ss[.hh] string say to where wav must be deleted.\n");
         exit(EXIT_FAILURE);
     }
     /* parse edit file in very simple terms, that means using scanf */
@@ -177,8 +173,10 @@ int main(int argc, char *argv[])
     tpt *p=s2tp(argv[2]);
 
     printf("stamin=%u, stasec=%u, stahuns=%u\n", p->m, p->s, p->h);
-    int point=inhdr->byps*(p->m*60 + p->s) + p->h*inhdr->byps/100;
-    printf("pint to is %i inside %i which is %.1f%% in.\n", point, inhdr->byid, (point*100.)/inhdr->byid); 
+    /* work in whole captures (one sample for every channel), so we never cut inside a sample */
+    long point=(long)inhdr->sampfq*(p->m*60L + p->s) + (long)p->h*inhdr->sampfq/100;
+    point *= inhdr->nchans*(inhdr->bipsamp/8);
+    printf("pint to is %li inside %i which is %.1f%% in.\n", point, inhdr->byid, (point*100.)/inhdr->byid); 
     if(point >= inhdr->byid) {
         printf("Timepoint at which to lop is over the size of the wav file. Aborting.\n");
         exit(EXIT_FAILURE);
@@ -211,9 +209,6 @@ int main(int argc, char *argv[])
     inhdr->byid = point;
     inhdr->glen=inhdr->byid+36;
     fwrite(inhdr, sizeof(char), 44, inwavfp);
-
-    bf=realloc(bf, inhdr->byid);
-
 
     free(p);
     free(inhdr);
