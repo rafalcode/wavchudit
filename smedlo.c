@@ -76,7 +76,7 @@ int *processinpf(char *fname, int *m, int *n)
                 wa->wln[couw]=couc;
                 bufword[couc++]='\0';
                 bufword = realloc(bufword, couc*sizeof(char)); /* normalize */
-                mat[couw]=(int)(100.5*atof(bufword)); /* note EDLs come in seconds, and libmp3 is seconds-hundreths, so multiplying and orunding to nearest is fine */
+                mat[couw]=(int)(100*atof(bufword)+0.5); /* note EDLs come in seconds, and libmp3 is seconds-hundreths, so multiplying and orunding to nearest is fine */
                 couc=0;
                 couw++;
             }
