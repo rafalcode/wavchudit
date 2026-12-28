@@ -152,7 +152,7 @@ int main(int argc, char *argv[])
     tpt *p=s2tp(argv[2]);
 
     printf("stamin=%u, stasec=%u, stahuns=%u\n", p->m, p->s, p->h);
-    int point=inhdr->byps*(p->m*60 + p->s) + p->h*inhdr->byps/100;
+    int point=tp2bytes(p->m, p->s, p->h, inhdr->sampfq, inhdr->nchans, inhdr->bipsamp);
     printf("pint to is %i inside %i which is %.1f%% in.\n", point, inhdr->byid, (point*100.)/inhdr->byid); 
     if(point >= inhdr->byid) {
         printf("Timepoint at which to lop is over the size of the wav file. Aborting.\n");

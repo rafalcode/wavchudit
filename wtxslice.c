@@ -219,14 +219,12 @@ void tx(char *wf1, char *wf2, char *timestr, unsigned char backw)
         printf("Error. Wav header parameter mismatch. Aborting.\n"); 
         exit(EXIT_FAILURE);
     }
-    /* with that check done we can just choose any of the two to calculate a robust byps */
-    int calcbyps= hdr1->sampfq*hdr1->nchans*(hdr1->bipsamp/8);
-
     tpt *p=s2tp(timestr);
 #ifdef DBG
     printf("Specified timept: mins=%d, secs=%d, centisecs=%d\n", p->m, p->s, p->c);
 #endif
-    int point= calcbyps*(p->m*60 + p->s) + p->c*calcbyps/100;
+    /* with the header check done we can just choose any of the two */
+    int point=tp2bytes(p->m, p->s, p->c, hdr1->sampfq, hdr1->nchans, hdr1->bipsamp);
 
     if(point >= tstatbyid[0]) {
         printf("Error. Specified timept comes after length of first (earlier) wav. Aborting.\n");

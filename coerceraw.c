@@ -292,7 +292,7 @@ int main(int argc, char *argv[])
 
 	int point;
 	printf("stamin=%u, stasec=%u, stahuns=%u\n", trueopts->mm, trueopts->ss, trueopts->hh);
-	point=inhdr->byps*(trueopts->mm*60 + trueopts->ss) + trueopts->hh*inhdr->byps/100;
+	point=tp2bytes(trueopts->mm, trueopts->ss, trueopts->hh, inhdr->sampfq, inhdr->nchans, inhdr->bipsamp);
 	if(!usestatbyid) {
 		if(point >= inhdr->byid) {
 			printf("Timepoint at which to loop is over the size of the wav file. Aborting.\n");

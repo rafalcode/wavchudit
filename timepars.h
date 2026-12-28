@@ -6,8 +6,9 @@
 
 #include <stdio.h>
 #include <stdlib.h>
+#include <limits.h>
 
-static void parsetp(const char *str, int *mins, int *secs, int *huns)
+static inline void parsetp(const char *str, int *mins, int *secs, int *huns)
 {
     const char *c;
     int cols=0, digs=0;
@@ -40,6 +41,20 @@ static void parsetp(const char *str, int *mins, int *secs, int *huns)
 malformed:
     fprintf(stderr, "Time point \"%s\" is malformed, it should be [[H:]mm:]ss[.hh]\n", str);
     exit(EXIT_FAILURE);
+}
+
+/* Time point to byte offset in the audio data. Works in whole captures (one sample for every channel),
+ * so that we never cut inside a sample, nor swap the channels over. */
+static inline int tp2bytes(int mins, int secs, int huns, int sampfq, int nchans, int bipsamp)
+{
+    long long caps=(long long)sampfq*(mins*60LL + secs) + (long long)huns*sampfq/100;
+    long long byts=caps*nchans*(bipsamp/8);
+
+    if(byts > INT_MAX) {
+        fprintf(stderr, "Time point is too far in: over the 2GB these tools can handle.\n");
+        exit(EXIT_FAILURE);
+    }
+    return (int)byts;
 }
 
 #endif

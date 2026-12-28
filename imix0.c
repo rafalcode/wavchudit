@@ -161,7 +161,7 @@ int main(int argc, char *argv[])
     /* timepoint part */
     tpt *p=s2tp(argv[2]);
     printf("stamin=%u, stasec=%u, stahuns=%u\n", p->m, p->s, p->h);
-    int point=inhdr1->byps*(p->m*60 + p->s) + p->h*inhdr1->byps/100; //byps always divisible by 100 (normally)
+    int point=tp2bytes(p->m, p->s, p->h, inhdr1->sampfq, inhdr1->nchans, inhdr1->bipsamp);
     printf("point-to is %i bytes inside %i bytes which is %.1f%% in.\n", point, inhdr1->byid, (point*100.)/inhdr1->byid); 
     if(point >= inhdr1->byid) {
         printf("Timepoint at which to imix in on first wav file is over its size. Aborting.\n");
